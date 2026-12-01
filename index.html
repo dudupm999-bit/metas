@@ -88,6 +88,24 @@ h1 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 8vw, 
 .stat span { font-size: 11.5px; color: var(--muted); }
 .stat .ic { font-size: 17px; }
 
+/* Months */
+.months { display: flex; flex-direction: column; gap: 10px; }
+.yearnav { display: flex; align-items: center; gap: 10px; }
+.yearnav b { font-family: var(--display); font-size: 18px; font-variant-numeric: tabular-nums; }
+.mbtn { width: 36px; height: 36px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; font-size: 20px; font-weight: 800; flex: none; line-height: 1; }
+.today-chip { margin-left: auto; font-size: 12px; font-weight: 800; background: var(--hot); color: var(--bg); padding: 7px 12px; border-radius: 999px; }
+.mstrip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.mpill { position: relative; overflow: hidden; background: var(--surface); border-radius: 14px; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); }
+.mpill span { position: relative; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.mpill b { position: relative; font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.mpill i { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(245, 34, 58, .38); transition: height .6s ease; }
+.mpill.cur { box-shadow: inset 0 0 0 1.5px var(--hot); }
+.mpill.sel { background: var(--grad); color: var(--fg); box-shadow: 0 6px 16px rgba(245, 34, 58, .45); }
+.mpill.sel i { background: rgba(0, 0, 0, .2); }
+.plus.off { background: var(--surface2); box-shadow: none; font-size: 17px; cursor: default; }
+.mpick { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border-radius: 16px; padding: 10px; }
+.mpick b { font-family: var(--display); font-size: 18px; }
+
 /* Focus card */
 .focus { border-radius: 26px; padding: 18px; background: var(--grad); box-shadow: 0 14px 40px rgba(245, 34, 58, .35); display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden; }
 .focus::after { content: ""; position: absolute; width: 220px; height: 220px; right: -70px; top: -90px; border-radius: 50%; border: 26px solid rgba(255, 255, 255, .08); pointer-events: none; }
@@ -295,11 +313,6 @@ html { padding-top: env(safe-area-inset-top, 0px); }
     "Consistência vence intensidade."
   ];
   const CHEERS = ["Bora! 🔥", "Isso aí! 💪", "Tá voando! 🚀", "Imparável! ⚡️", "Orgulho! ❤️", "Mais uma! 🎯"];
-  const SUGS = [
-    ["Ir à academia", "🏋️", 16], ["Ler 20 páginas", "📚", 20], ["Beber 2L de água", "💧", 30],
-    ["Meditar 10 min", "🧘", 20], ["Estudar inglês", "🗣️", 20], ["Correr", "🏃", 12],
-    ["Guardar dinheiro", "💰", 8], ["Dormir antes das 23h", "😴", 25], ["Sem doce", "🍫", 20], ["Ligar pra família", "📞", 4]
-  ];
   const EMOJIS = ["🎯","🔥","💪","🏋️","🏃","📚","🧘","💧","🥗","💰","😴","🗣️","💻","🎸","✍️","🧠","❤️","🚭","🍫","📞","🌱","🙏","🚴","⚽️"];
   const PRESETS = {
     leve: { name: "Leve", detail: "3x por dia", times: ["09:00", "14:00", "20:00"] },
@@ -315,7 +328,11 @@ html { padding-top: env(safe-area-inset-top, 0px); }
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = (n) => String(n).padStart(2, "0");
   const monthKey = (d = new Date()) => d.getFullYear() + "-" + pad(d.getMonth() + 1);
-  const prevMonthKey = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return monthKey(d); };
+  const shiftMonth = (key, d) => { const [y, m] = key.split("-").map(Number); return monthKey(new Date(y, m - 1 + d, 1)); };
+  const monthName = (key) => MONTHS[Number(key.split("-")[1]) - 1];
+  const monthYear = (key) => Number(key.split("-")[0]);
+  const isCur = (key) => key === monthKey();
+  const daysUntil = (key) => { const [y, m] = key.split("-").map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, 1) - t) / 864e5); };
   const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
   const daysInMonth = (d = new Date()) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   const daysLeft = () => daysInMonth() - new Date().getDate() + 1;
@@ -331,6 +348,8 @@ html { padding-top: env(safe-area-inset-top, 0px); }
   const todayOf = (g) => { const k = dayKey(Date.now()); return g.checkIns.filter((t) => dayKey(t) === k).length; };
   function pace(g) {
     if (isDone(g)) return "Meta batida! 🏆";
+    if (g.month < monthKey()) return "Ficou em " + count(g) + " de " + g.target;
+    if (g.month > monthKey()) return "Planejada para " + monthName(g.month);
     const per = remaining(g) / Math.max(1, daysLeft());
     if (per >= 1) return Math.ceil(per) + "x por dia pra bater";
     const every = Math.max(1, Math.floor(1 / per));
@@ -354,7 +373,7 @@ html { padding-top: env(safe-area-inset-top, 0px); }
   let state = blank();
   try { const c = localStorage.getItem("metas-v1"); if (c) state = normalize(JSON.parse(c)); } catch (e) {}
 
-  const ui = { tab: "metas", open: new Set(), quote: Math.floor(Math.random() * QUOTES.length), skip: 0, confirm: null, loaded: false };
+  const ui = { month: monthKey(), tab: "metas", open: new Set(), quote: Math.floor(Math.random() * QUOTES.length), skip: 0, confirm: null, loaded: false };
 
   // ---------- persistence (private per-person db, with local fallback) ----------
   let ref = null, writing = false, queued = false, saveTimer = null, lastSent = "";
@@ -381,9 +400,10 @@ html { padding-top: env(safe-area-inset-top, 0px); }
   }
 
   // ---------- derived ----------
-  const monthGoals = () => state.goals.filter((g) => g.month === monthKey())
+  const goalsOf = (key) => state.goals.filter((g) => g.month === key)
     .sort((a, b) => (isDone(a) - isDone(b)) || (a.created - b.created));
-  const lastMonthGoals = () => state.goals.filter((g) => g.month === prevMonthKey());
+  const monthGoals = () => goalsOf(monthKey());
+  const lastMonthGoals = () => goalsOf(shiftMonth(ui.month, -1));
   function streak() {
     const days = new Set(state.goals.flatMap((g) => g.checkIns.map(dayKey)));
     const d = new Date(); d.setHours(12, 0, 0, 0);
@@ -439,7 +459,7 @@ html { padding-top: env(safe-area-inset-top, 0px); }
     ui.open.delete(id); ui.confirm = null; save(); render(); toast("Meta excluída");
   }
   function copyLast() {
-    lastMonthGoals().forEach((g) => state.goals.push({ id: uid(), title: g.title, emoji: g.emoji, target: g.target, month: monthKey(), checkIns: [], created: Date.now() }));
+    lastMonthGoals().forEach((g) => state.goals.push({ id: uid(), title: g.title, emoji: g.emoji, target: g.target, month: ui.month, checkIns: [], created: Date.now() }));
     save(); render(); burst(60); toast("Metas do mês passado copiadas");
   }
 
@@ -458,42 +478,71 @@ html { padding-top: env(safe-area-inset-top, 0px); }
     if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.strokeDashoffset = bar.dataset.to; }));
   }
 
+  function monthStrip() {
+    const y = monthYear(ui.month);
+    let h = `<div class="yearnav"><button class="mbtn press" data-act="yprev" aria-label="Ano anterior">‹</button><b>${y}</b><button class="mbtn press" data-act="ynext" aria-label="Próximo ano">›</button>${isCur(ui.month) ? "" : `<button class="today-chip press" data-act="month" data-k="${monthKey()}">Mês atual</button>`}</div><div class="mstrip" role="tablist" aria-label="Meses de ${y}">`;
+    for (let m = 1; m <= 12; m++) {
+      const key = y + "-" + pad(m);
+      const gs = goalsOf(key);
+      const tot = gs.reduce((a, g) => a + g.target, 0);
+      const dn = gs.reduce((a, g) => a + Math.min(count(g), g.target), 0);
+      const p = tot ? Math.round(dn / tot * 100) : null;
+      const label = p === null ? (gs.length ? "0%" : "–") : p + "%";
+      h += `<button class="mpill press ${key === ui.month ? "sel" : ""} ${isCur(key) ? "cur" : ""}" data-act="month" data-k="${key}" role="tab" aria-selected="${key === ui.month}" aria-label="${MONTHS[m - 1]} ${y}"><i style="height:${p || 0}%"></i><span>${MONTHS[m - 1].slice(0, 3)}</span><b>${label}</b></button>`;
+    }
+    return h + "</div>";
+  }
+
   function viewGoals() {
-    const goals = monthGoals();
+    const key = ui.month;
+    const cur = isCur(key), past = key < monthKey(), future = key > monthKey();
+    const goals = goalsOf(key);
     const total = goals.reduce((a, g) => a + g.target, 0);
     const done = goals.reduce((a, g) => a + Math.min(count(g), g.target), 0);
     const p = total ? done / total : 0;
     const C = 2 * Math.PI * 52;
-    const elapsed = new Date().getDate() / daysInMonth();
-    const head = p === 0 ? "Vamos começar!" : p < .25 ? "Aquecendo 🔥" : p < .5 ? "Pegando ritmo 💪" : p < .75 ? "Mais da metade!" : p < 1 ? "Reta final 🚀" : "Mês perfeito 🏆";
-    const today = state.goals.reduce((a, g) => a + todayOf(g), 0);
-    const fg = focusGoal();
+    const name = monthName(key);
+    const elapsed = cur ? new Date().getDate() / daysInMonth() : past ? 1 : 0;
+    let head;
+    if (future) head = goals.length ? "Mês planejado 🗓️" : "Planeje este mês";
+    else if (past) head = !goals.length ? "Sem metas" : p >= 1 ? "Mês perfeito 🏆" : "Fechou em " + Math.round(p * 100) + "%";
+    else head = p === 0 ? "Vamos começar!" : p < .25 ? "Aquecendo 🔥" : p < .5 ? "Pegando ritmo 💪" : p < .75 ? "Mais da metade!" : p < 1 ? "Reta final 🚀" : "Mês perfeito 🏆";
+    const sub = future ? "Começa em " + daysUntil(key) + (daysUntil(key) === 1 ? " dia" : " dias") : past ? "Mês encerrado" : Math.round(elapsed * 100) + "% do mês já passou";
+    const hello = cur ? greeting() : past ? "Histórico" : "Planejamento";
+    const fg = cur ? focusGoal() : null;
     const nt = nextTime();
+
+    let stats;
+    if (cur) {
+      const today = state.goals.reduce((a, g) => a + todayOf(g), 0);
+      stats = [["🔥", streak(), "dias seguidos"], ["✅", today, "hoje"], ["⏳", daysLeft(), "dias restantes"]];
+    } else if (past) {
+      stats = [["🏆", goals.filter(isDone).length + "/" + goals.length, "metas batidas"], ["✅", goals.reduce((a, g) => a + count(g), 0), "check-ins"], ["📊", Math.round(p * 100) + "%", "resultado"]];
+    } else {
+      stats = [["🎯", goals.length, goals.length === 1 ? "meta" : "metas"], ["🔁", total, "vezes no total"], ["📅", daysUntil(key), "dias pra começar"]];
+    }
 
     let html = `
       <header class="top">
-        <div class="brand"><img class="logo" src="${LOGO}" alt="Logo Metas" width="52" height="52"><div style="min-width:0"><div class="hello">${greeting()}</div><h1>${MONTHS[new Date().getMonth()]} ${new Date().getFullYear()}</h1></div></div>
+        <div class="brand"><img class="logo" src="${LOGO}" alt="Logo Metas" width="52" height="52"><div style="min-width:0"><div class="hello">${hello}</div><h1>${name} ${monthYear(key)}</h1></div></div>
         <button class="round press" data-act="tab" data-tab="lembretes" aria-label="Lembretes">
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>
         </button>
       </header>
-      <button class="hero press" data-act="spin" aria-label="Progresso do mês">
+      <section class="months" aria-label="Meses">${monthStrip()}</section>
+      <button class="hero press" data-act="spin" aria-label="Progresso de ${name}">
         <div class="ring" id="ring">
           <svg viewBox="0 0 128 128"><circle class="track" cx="64" cy="64" r="52"/><circle class="bar" cx="64" cy="64" r="52" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - Math.max(.002, p))}"/></svg>
-          <div class="mid"><div class="pct">${Math.round(p * 100)}%</div><div class="sub">do mês</div></div>
+          <div class="mid"><div class="pct">${Math.round(p * 100)}%</div><div class="sub">de ${name.toLowerCase()}</div></div>
         </div>
         <div class="hero-txt">
           <div class="hero-h" id="heroh">${head}</div>
-          <div class="hero-s">${total ? done + " de " + total + " check-ins" : "Crie metas para começar"}</div>
+          <div class="hero-s">${total ? done + " de " + total + " check-ins" : "Escreva suas metas deste mês"}</div>
           <div class="mini"><i style="width:${Math.round(elapsed * 100)}%"></i></div>
-          <div class="tiny">${Math.round(elapsed * 100)}% do mês já passou</div>
+          <div class="tiny">${sub}</div>
         </div>
       </button>
-      <div class="stats">
-        <div class="stat"><span class="ic">🔥</span><b>${streak()}</b><span>dias seguidos</span></div>
-        <div class="stat"><span class="ic">✅</span><b>${today}</b><span>hoje</span></div>
-        <div class="stat"><span class="ic">⏳</span><b>${daysLeft()}</b><span>dias restantes</span></div>
-      </div>`;
+      <div class="stats">${stats.map(([ic, v, l]) => `<div class="stat"><span class="ic">${ic}</span><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
 
     if (fg) {
       html += `
@@ -509,28 +558,32 @@ html { padding-top: env(safe-area-inset-top, 0px); }
       </section>`;
     }
 
-    html += `
+    if (cur) {
+      html += `
       <button class="quote press" data-act="quote" aria-label="Trocar frase">
         <span class="qm">“</span><q class="${ui.quoteAnim ? "in" : ""}">${esc(QUOTES[ui.quote])}</q>
         <span class="tiny">↻</span>
       </button>`;
-    ui.quoteAnim = false;
+      ui.quoteAnim = false;
+    }
 
     if (!goals.length) {
       const last = lastMonthGoals();
+      const title = past ? "Nenhuma meta em " + name : "Quais metas você vai bater em " + name + "?";
+      const text = future ? "Já deixe escritas as metas de " + name + ". Quando o mês começar, é só marcar +1." : past ? "Você pode registrar aqui as metas que teve neste mês." : "Escreva suas metas do mês e marque +1 cada vez que cumprir. O anel vermelho enche até o fim do mês.";
       html += `
       <section class="empty">
         <div class="big">🎯</div>
-        <h3>Quais metas você vai bater em ${MONTHS[new Date().getMonth()]}?</h3>
-        <p>Coloque suas metas do mês e marque +1 cada vez que cumprir. O anel vermelho enche até o fim do mês.</p>
-        <button class="cta press" data-act="new">Criar minha primeira meta</button>
-        ${last.length ? `<button class="link" data-act="copylast">Repetir as ${last.length} metas do mês passado</button>` : ""}
+        <h3>${esc(title)}</h3>
+        <p>${esc(text)}</p>
+        <button class="cta press" data-act="new">✍️ Escrever uma meta</button>
+        ${last.length ? `<button class="link" data-act="copylast">Repetir as ${last.length} metas de ${monthName(shiftMonth(key, -1))}</button>` : ""}
       </section>`;
       return html;
     }
 
     html += `
-      <div class="sec"><h2>Suas metas</h2><span class="chip">${goals.filter(isDone).length}/${goals.length} batidas</span></div>
+      <div class="sec"><h2>Metas de ${name}</h2><span class="chip">${goals.filter(isDone).length}/${goals.length} batidas</span></div>
       <div class="list">${goals.map(cardHtml).join("")}</div>`;
     return html;
   }
@@ -538,6 +591,7 @@ html { padding-top: env(safe-area-inset-top, 0px); }
   function cardHtml(g) {
     const open = ui.open.has(g.id);
     const d = isDone(g);
+    const live = isCur(g.month);
     let more = "";
     if (open) {
       const days = [];
@@ -550,9 +604,9 @@ html { padding-top: env(safe-area-inset-top, 0px); }
       const confirming = ui.confirm === g.id;
       more = `
         <div class="more">
-          <div><div class="lbl">Últimos 7 dias</div><div class="week">${week}</div></div>
+          ${live ? `<div><div class="lbl">Últimos 7 dias</div><div class="week">${week}</div></div>` : ""}
           <div class="acts">
-            <button class="act press" data-act="undo" data-id="${esc(g.id)}" ${count(g) ? "" : "disabled"}>↩︎ Desfazer +1</button>
+            <button class="act press" data-act="undo" data-id="${esc(g.id)}" ${count(g) && live ? "" : "disabled"}>↩︎ Desfazer +1</button>
             <button class="act press" data-act="edit" data-id="${esc(g.id)}">✏️ Editar</button>
             <button class="act press ${confirming ? "warn" : ""}" data-act="del" data-id="${esc(g.id)}">${confirming ? "Confirmar?" : "🗑 Excluir"}</button>
           </div>
@@ -563,10 +617,12 @@ html { padding-top: env(safe-area-inset-top, 0px); }
         <div class="card-main" data-act="toggle" data-id="${esc(g.id)}">
           <div class="emo">${esc(g.emoji)}</div>
           <div class="ct"><h3>${esc(g.title)}</h3><div class="pace">${pace(g)}</div></div>
-          <button class="plus" data-act="check" data-id="${esc(g.id)}" aria-label="Marcar +1 em ${esc(g.title)}">${d ? "✓" : "+1"}</button>
+          ${live
+            ? `<button class="plus" data-act="check" data-id="${esc(g.id)}" aria-label="Marcar +1 em ${esc(g.title)}">${d ? "✓" : "+1"}</button>`
+            : `<div class="plus off" aria-hidden="true">${d ? "✓" : g.month < monthKey() ? count(g) : "🗓️"}</div>`}
         </div>
         <div class="bar"><i class="${count(g) ? "" : "zero"}" style="width:${Math.round(progress(g) * 100)}%"></i></div>
-        <div class="foot" data-act="toggle" data-id="${esc(g.id)}"><b>${count(g)}/${g.target}</b><span class="tiny">vezes · ${todayOf(g)} hoje</span><span class="chev">▼</span></div>
+        <div class="foot" data-act="toggle" data-id="${esc(g.id)}"><b>${count(g)}/${g.target}</b><span class="tiny">vezes${live ? " · " + todayOf(g) + " hoje" : ""}</span><span class="chev">▼</span></div>
         ${more}
       </article>`;
   }
@@ -627,7 +683,7 @@ html { padding-top: env(safe-area-inset-top, 0px); }
 
   // ---------- editor sheet ----------
   function openEditor(goal) {
-    const ed = { id: goal ? goal.id : null, title: goal ? goal.title : "", emoji: goal ? goal.emoji : "🎯", target: goal ? goal.target : 12 };
+    const ed = { id: goal ? goal.id : null, title: goal ? goal.title : "", emoji: goal ? goal.emoji : "🎯", target: goal ? goal.target : 12, month: goal ? goal.month : ui.month };
     const layer = $("#layer");
     function paint() {
       const ok = ed.title.trim().length > 0;
@@ -636,10 +692,10 @@ html { padding-top: env(safe-area-inset-top, 0px); }
           <div class="sheet" role="dialog" aria-modal="true" aria-label="${ed.id ? "Editar meta" : "Nova meta"}">
             <div class="grab"></div>
             <div class="sheet-top"><button class="ghost" data-s="close">Cancelar</button><b>${ed.id ? "Editar meta" : "Nova meta"}</b><button class="ghost" data-s="save" style="color:${ok ? "var(--hot)" : "var(--muted)"};font-weight:800">Salvar</button></div>
-            <div class="prev"><div class="pe" id="pe">${esc(ed.emoji)}</div><div class="pt" id="pt">${esc(ed.title || "Sua meta")}</div><div class="pm" id="pm">${ed.target}x em ${MONTHS[new Date().getMonth()]}</div></div>
-            <div><label class="lbl" for="g-title" style="display:block">O que você quer fazer?</label>
-              <input class="field" id="g-title" maxlength="80" placeholder="Ex: Ir à academia" value="${esc(ed.title)}" autocomplete="off"></div>
-            ${ed.id ? "" : `<div><div class="lbl">Ideias rápidas</div><div class="sugs">${SUGS.map((s, i) => `<button class="sug press ${ed.title === s[0] ? "sel" : ""}" data-s="sug" data-i="${i}">${s[1]} ${esc(s[0])}</button>`).join("")}</div></div>`}
+            <div class="prev"><div class="pe" id="pe">${esc(ed.emoji)}</div><div class="pt" id="pt">${esc(ed.title || "Sua meta")}</div><div class="pm" id="pm">${ed.target}x em ${monthName(ed.month)}</div></div>
+            <div><label class="lbl" for="g-title" style="display:block">Escreva sua meta</label>
+              <input class="field" id="g-title" maxlength="80" placeholder="Escreva aqui a sua meta" value="${esc(ed.title)}" autocomplete="off"></div>
+            <div><div class="lbl">Mês da meta</div><div class="mpick"><button class="mbtn press" data-s="mprev" aria-label="Mês anterior">‹</button><b>${monthName(ed.month)} ${monthYear(ed.month)}</b><button class="mbtn press" data-s="mnext" aria-label="Próximo mês">›</button></div></div>
             <div><div class="lbl">Ícone</div><div class="emojis">${EMOJIS.map((e) => `<button class="em press ${ed.emoji === e ? "sel" : ""}" data-s="emoji" data-e="${e}" aria-label="Ícone ${e}">${e}</button>`).join("")}</div></div>
             <div><div class="lbl">Quantas vezes no mês?</div>
               <div class="stepper">
@@ -665,12 +721,13 @@ html { padding-top: env(safe-area-inset-top, 0px); }
       if (!t) return;
       if (ed.id) {
         const g = state.goals.find((x) => x.id === ed.id);
-        if (g) { g.title = t; g.emoji = ed.emoji; g.target = ed.target; }
+        if (g) { g.title = t; g.emoji = ed.emoji; g.target = ed.target; g.month = ed.month; }
         toast("Meta atualizada");
       } else {
-        state.goals.push({ id: uid(), title: t, emoji: ed.emoji, target: ed.target, month: monthKey(), checkIns: [], created: Date.now() });
+        state.goals.push({ id: uid(), title: t, emoji: ed.emoji, target: ed.target, month: ed.month, checkIns: [], created: Date.now() });
         burst(40); toast("Meta criada! Bora 🔥");
       }
+      ui.month = ed.month;
       buzz(25); save(); close(); render();
     }
     paint();
@@ -681,7 +738,7 @@ html { padding-top: env(safe-area-inset-top, 0px); }
       const s = b.dataset.s;
       if (s === "close") return close();
       if (s === "save") return commit();
-      if (s === "sug") { const g = SUGS[+b.dataset.i]; ed.title = g[0]; ed.emoji = g[1]; ed.target = g[2]; buzz(8); paint(); bounce(); return; }
+      if (s === "mprev" || s === "mnext") { ed.title = $("#g-title").value; ed.month = shiftMonth(ed.month, s === "mprev" ? -1 : 1); buzz(6); paint(); return; }
       if (s === "emoji") { ed.emoji = b.dataset.e; buzz(8); paint(); bounce(); return; }
       if (s === "minus") ed.target = Math.max(1, ed.target - 1);
       if (s === "plus") ed.target = Math.min(300, ed.target + 1);
@@ -762,6 +819,8 @@ html { padding-top: env(safe-area-inset-top, 0px); }
     }
     if (a === "new") return openEditor(null);
     if (a === "copylast") return copyLast();
+    if (a === "month") { ui.month = b.dataset.k; ui.open.clear(); ui.confirm = null; buzz(6); return render(); }
+    if (a === "yprev" || a === "ynext") { ui.month = shiftMonth(ui.month, a === "yprev" ? -12 : 12); ui.open.clear(); buzz(6); return render(); }
     if (a === "skip") { ui.skip++; buzz(6); return render(); }
     if (a === "quote") { ui.quote = (ui.quote + 1) % QUOTES.length; ui.quoteAnim = true; buzz(5); return render(); }
     if (a === "tab") return setTab(b.dataset.tab);
